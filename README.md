@@ -1,12 +1,34 @@
 # Lively Wallpaper 白天/夜间自动切换
 
-基于 [Lively Wallpaper](https://github.com/rocksdanister/lively)（开源免费）的动态壁纸定时切换方案：白天与夜间各用一段视频壁纸，到点自动切换，开机错过定时点也会自动校正。
+基于 [Lively Wallpaper](https://github.com/rocksdanister/lively)（开源免费）的动态壁纸定时切换方案：白天与夜间各用一段视频壁纸，到点自动切换，开机错过定时点也会自动校正。**一键安装，无需改任何路径**——整个目录放哪都行。
 
-适配环境：Windows 11 · 3440×1440 带鱼屏 · PowerShell 5.1（计划任务调用）。
+适配环境：Windows 10/11 · 自带 Windows PowerShell 5.1，无其他依赖。素材为 3440×1440 带鱼屏录制，其他分辨率可用但建议换成自己的素材。
+
+## 效果预览
+
+**白天 · 布吉岛-花与山**（07:00–19:29）
+
+![白天花海预览](docs/preview_day.jpg)
+
+**夜间 · 穿越时空**（19:30–次日 06:59）
+
+![夜间星空预览](docs/preview_night.jpg)
+
+> 预览图为视频第 2 秒抽帧；完整动态效果请下载 [`day_flowermountain.mp4`](day_flowermountain.mp4) / [`night_space.mp4`](night_space.mp4) 用播放器查看。
+
+## 一键安装（3 步搞定）
+
+1. 安装 [Lively Wallpaper](https://github.com/rocksdanister/lively/releases)（默认安装即可，脚本会自动探测安装位置），并在其设置中开启 *Start with Windows*。
+2. 下载本仓库：`Code → Download ZIP` 解压到**任意目录**（或 `git clone`）。
+3. **双击 `install.bat`**。看到绿色 `Done.` 即完成。
+
+安装脚本会自动完成：注册 07:00 / 19:30 / 登录后校正三个计划任务 → 注册 watcher 兜底自启 → 立即按当前时段切好壁纸。重复运行安全（幂等覆盖）。
+
+卸载：双击 `uninstall.bat`，移除全部任务与自启项，壁纸和 Lively 本体保持原样。
 
 ## 功能
 
-- **定时切换**：每天 07:00 切白天壁纸（布吉岛·花与山），19:30 切夜间壁纸（穿越时空/宇宙星空），与 PowerToys LightSwitch 深浅色主题时间对齐。
+- **定时切换**：每天 07:00 切白天壁纸，19:30 切夜间壁纸，与 PowerToys LightSwitch 深浅色主题时间对齐。
 - **开机校正**：登录 25 秒后按当前时段自动选壁纸，解决关机/睡眠错过定时点的问题。
 - **切换校验 + 重试**：发出切换命令后检查 mpv 播放器实际加载的素材，未切到目标自动重试（最多 4 次），日志记录 `OK/FAILED`，不会"假装发成功"。
 - **常驻兜底 watcher**：每 60 秒核对"当前时段应显示的壁纸"与"实际播放的壁纸"，不一致自动纠正；计划任务被安全/优化软件误删时仍能兜底。
@@ -15,103 +37,85 @@
 
 ```
 .
-├── README.md               # 本文档
-├── switch_wallpaper.ps1    # 切换脚本（day / night / auto 三种模式）
-├── wallpaper_watcher.ps1   # 常驻兜底监视脚本
-└── .gitignore              # 排除视频素材与运行日志
+├── install.bat / install.ps1      # 一键安装（注册任务 + 自启 + 立即校正）
+├── uninstall.bat / uninstall.ps1  # 一键卸载
+├── switch_wallpaper.ps1           # 切换脚本（day / night / auto）
+├── wallpaper_watcher.ps1          # 常驻兜底监视脚本
+├── day_flowermountain.mp4         # 白天素材（3440×1440 / 15s 循环，约 20.5 MB）
+├── night_space.mp4                # 夜间素材（3440×1440 / 15s 循环，约 9.9 MB）
+├── docs/                          # 效果预览图（视频抽帧）
+└── README.md
 ```
 
-> 视频素材（`day_flowermountain.mp4` 约 20.5 MB、`night_space.mp4` 约 9.9 MB）与运行日志 `switch_wallpaper.log` 不入库，需自行准备，见下文。
+**路径零配置**：所有脚本以自身所在目录（`$PSScriptRoot`）定位素材和日志，Lively 安装位置按常见路径自动探测。换目录、换机器、换用户名都不用改脚本。
 
-## 部署步骤（新机器恢复）
+## 自定义
 
-### 1. 准备环境
+### 换自己的壁纸素材
 
-- 安装 [Lively Wallpaper](https://github.com/rocksdanister/lively/releases)，默认路径 `C:\Program Files\Lively Wallpaper\`。
-- 准备两段视频壁纸素材（建议与屏幕分辨率一致，H.264 / yuv420p，短循环），放到 `D:\10-Apps\Wallpapers\`：
-  - `day_flowermountain.mp4` — 白天
-  - `night_space.mp4` — 夜间
-- 将本仓库两个 `.ps1` 脚本放到同一目录。目录不同的话，同步修改脚本内的 `$wallDir` 与任务注册命令中的路径。
+把两段视频放进本目录，命名为 `day_flowermountain.mp4` / `night_space.mp4` 覆盖即可，其他什么都不用改。想用别的文件名：`switch_wallpaper.ps1` 支持 `-DayFile` / `-NightFile` / `-LivelyExe` 参数覆盖默认值（需同步改任务注册参数与 watcher 中的文件名）。建议素材与屏幕分辨率一致、H.264/yuv420p、短循环。
 
-### 2. 注册三个计划任务
+### 修改切换时间
 
-以当前用户身份运行 PowerShell：
+两处需同步改：
+
+1. `Win+R` → `taskschd.msc` → 双击 `LivelyWallpaper-Day` / `LivelyWallpaper-Night` → 触发器 → 编辑（或直接改 `install.ps1` 里的 `-At "07:00"` / `-At "19:30"` 后重新双击安装）。
+2. 两个 ps1 脚本里的时段判断行（watcher 与 auto 模式各一处）：
 
 ```powershell
-$script = "D:\10-Apps\Wallpapers\switch_wallpaper.ps1"
-$ps = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+# 07:00–19:29 视为白天，按需调整
+... -ge 7 * 60 -and ... -lt 19 * 60 + 30 ...
+```
+
+### 手动切换 / 验证
+
+在本目录打开 PowerShell：
+
+```powershell
+# 按当前时段自动校正（退出码 0 = 成功）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\switch_wallpaper.ps1 -Mode auto
+
+# 查看日志尾部，应出现 result=OK
+Get-Content .\switch_wallpaper.log -Tail 3
+
+# 确认播放器实际加载的素材
+(Get-CimInstance Win32_Process -Filter "Name='mpv.exe'").CommandLine
+```
+
+## 手动部署（不想用一键脚本时）
+
+<details>
+<summary>展开手动步骤</summary>
+
+以当前用户身份在本目录打开 PowerShell（`$PWD` 即当前目录，无写死路径）：
+
+```powershell
+$script = Join-Path $PWD "switch_wallpaper.ps1"
+$ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+
+$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+$settings  = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
 
 $actionDay   = New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Mode day"
 $actionNight = New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Mode night"
 $actionLogon = New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Mode auto"
 
-$trigDay   = New-ScheduledTaskTrigger -Daily -At "07:00"
-$trigNight = New-ScheduledTaskTrigger -Daily -At "19:30"
 $trigLogon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $trigLogon.Delay = "PT25S"
 
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-$settings  = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
-
-Register-ScheduledTask -TaskName "LivelyWallpaper-Day"   -Action $actionDay   -Trigger $trigDay   -Principal $principal -Settings $settings -Force
-Register-ScheduledTask -TaskName "LivelyWallpaper-Night" -Action $actionNight -Trigger $trigNight -Principal $principal -Settings $settings -Force
+Register-ScheduledTask -TaskName "LivelyWallpaper-Day"   -Action $actionDay   -Trigger (New-ScheduledTaskTrigger -Daily -At "07:00") -Principal $principal -Settings $settings -Force
+Register-ScheduledTask -TaskName "LivelyWallpaper-Night" -Action $actionNight -Trigger (New-ScheduledTaskTrigger -Daily -At "19:30") -Principal $principal -Settings $settings -Force
 Register-ScheduledTask -TaskName "LivelyWallpaper-Logon" -Action $actionLogon -Trigger $trigLogon -Principal $principal -Settings $settings -Force
-```
 
-| 任务 | 触发 | 作用 |
-| --- | --- | --- |
-| `LivelyWallpaper-Day` | 每天 07:00 | 切白天壁纸 |
-| `LivelyWallpaper-Night` | 每天 19:30 | 切夜间壁纸 |
-| `LivelyWallpaper-Logon` | 登录后延迟 25 秒 | 按当前时段校正一次 |
-
-### 3. 注册 watcher 开机自启
-
-```powershell
-$runVal = '"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -File "D:\10-Apps\Wallpapers\wallpaper_watcher.ps1"'
+# watcher 自启
+$watcher = Join-Path $PWD "wallpaper_watcher.ps1"
+$runVal = '"' + $ps + '" -NoProfile -WindowStyle Hidden -File "' + $watcher + '"'
 New-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "LivelyWallpaperWatcher" -Value $runVal -PropertyType String -Force
 ```
 
-同时确认 Lively 本体已设置开机自启（Lively 设置 → General → Start with Windows）。
+同时确认 Lively 本体已开启开机自启（设置 → General → Start with Windows）。
 
-### 4. 验证
-
-```powershell
-# 手动跑一次自动校正，退出码应为 0
-powershell -NoProfile -ExecutionPolicy Bypass -File "D:\10-Apps\Wallpapers\switch_wallpaper.ps1" -Mode auto
-
-# 查看日志尾部，应出现 result=OK
-Get-Content "D:\10-Apps\Wallpapers\switch_wallpaper.log" -Tail 3
-
-# 确认播放器加载的素材
-(Get-CimInstance Win32_Process -Filter "Name='mpv.exe'").CommandLine
-```
-
-## 日常使用
-
-### 修改切换时间
-
-`Win+R` → `taskschd.msc` → 任务计划程序库 → 双击对应任务 → 触发器 → 编辑。
-
-注意：`wallpaper_watcher.ps1` 内的时段判断（07:00–19:29 为白天）与任务时间是两套独立配置，改时间需同步修改脚本中这一行：
-
-```powershell
-$targetMode = if ($nowMin -ge 7 * 60 -and $nowMin -lt 19 * 60 + 30) { "day" } else { "night" }
-```
-
-### 更换素材
-
-替换目录内的 mp4 后，若文件名不变则无需改任何配置；文件名变了需同步修改两个脚本中的 `$dayFile` / `$nightFile` 及 watcher 的 `Get-ActiveWallpaperFile` 匹配名。
-
-### 手动切换
-
-```powershell
-& "C:\Program Files\Lively Wallpaper\Lively.exe" setwp --file "D:\10-Apps\Wallpapers\day_flowermountain.mp4"
-& "C:\Program Files\Lively Wallpaper\Lively.exe" setwp --file "D:\10-Apps\Wallpapers\night_space.mp4"
-```
-
-### 关闭 watcher 兜底
-
-任务管理器 → 启动应用 → 禁用 `LivelyWallpaperWatcher`，并结束对应的隐藏 powershell 进程；或删除注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的同名值。
+</details>
 
 ## 设计说明与踩坑记录
 
@@ -122,13 +126,12 @@ $targetMode = if ($nowMin -ge 7 * 60 -and $nowMin -lt 19 * 60 + 30) { "day" } el
 5. **PowerShell 5.1 变量后接冒号**：`"$i:"` 会被解析为驱动器限定变量而报错，需写成 `"${i}:"`。
 6. **素材已知瑕疵**：两段视频为桌面录屏所得，右下角各有一条极细的录屏残留竖条，不影响观看；循环衔接基本无跳变。
 
-## 遗留事项
+## 常见问题
 
-- 元气壁纸的开机计划任务 `kwallpaper` 因 ACL 限制无法以普通用户身份禁用。如与 Lively 抢占壁纸，在元气软件设置内关闭"开机自启"，或以管理员执行：
-  ```powershell
-  schtasks /Change /TN "kwallpaper" /DISABLE
-  ```
+- **装过元气壁纸等其他壁纸软件**：先在对方设置里关闭"开机自启"，避免抢占壁纸；其计划任务（如 `kwallpaper`）可能因 ACL 无法用普通用户禁用，可管理员执行 `schtasks /Change /TN "kwallpaper" /DISABLE`。
+- **安装报 `Lively Wallpaper not found`**：先装 Lively；若装在非常规位置，给 `switch_wallpaper.ps1` 传 `-LivelyExe` 参数。
+- **壁纸没按时切**：看本目录 `switch_wallpaper.log` 尾部；`FAILED` 多为 Lively 未运行或素材缺失，任务被优化软件删了就重新双击 `install.bat`。
 
 ## License
 
-个人配置备份仓库，脚本可自由取用。视频素材为个人录屏，不随仓库分发。
+脚本可自由取用（MIT）。视频素材为个人录屏，仅供个人使用，请勿商用或二次分发。

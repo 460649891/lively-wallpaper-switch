@@ -1,15 +1,28 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("day", "night", "auto")]
-    [string]$Mode
+    [string]$Mode,
+
+    # Optional overrides; by default assets sit next to this script.
+    [string]$DayFile = "",
+    [string]$NightFile = "",
+    [string]$LivelyExe = ""
 )
 
-# Switch Lively wallpaper: day = daytime image, night = nighttime video
-$livelyExe = "C:\Program Files\Lively Wallpaper\Lively.exe"
-$wallDir   = "D:\10-Apps\Wallpapers"
-$dayFile   = Join-Path $wallDir "day_flowermountain.mp4"
-$nightFile = Join-Path $wallDir "night_space.mp4"
-$logFile   = Join-Path $wallDir "switch_wallpaper.log"
+# Switch Lively wallpaper by time phase. Portable: paths resolve from the
+# script location, so the whole folder can live anywhere on any machine.
+$wallDir = $PSScriptRoot
+if (-not $DayFile)   { $DayFile   = Join-Path $wallDir "day_flowermountain.mp4" }
+if (-not $NightFile) { $NightFile = Join-Path $wallDir "night_space.mp4" }
+if (-not $LivelyExe) {
+    $candidates = @(
+        "$env:ProgramFiles\Lively Wallpaper\Lively.exe",
+        "${env:ProgramFiles(x86)}\Lively Wallpaper\Lively.exe",
+        "$env:LOCALAPPDATA\Programs\Lively Wallpaper\Lively.exe"
+    )
+    $LivelyExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+$logFile = Join-Path $wallDir "switch_wallpaper.log"
 
 function Write-Log($msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg
@@ -20,16 +33,23 @@ function Write-Log($msg) {
 function Get-ActiveWallpaperFile {
     $m = Get-CimInstance Win32_Process -Filter "Name='mpv.exe'" -ErrorAction SilentlyContinue
     if (-not $m) { return $null }
-    if ($m.CommandLine -match 'day_flowermountain\.mp4') { return 'day_flowermountain.mp4' }
-    if ($m.CommandLine -match 'night_space\.mp4') { return 'night_space.mp4' }
+    foreach ($f in @($DayFile, $NightFile)) {
+        $base = [regex]::Escape((Split-Path $f -Leaf))
+        if ($m.CommandLine -match $base) { return (Split-Path $f -Leaf) }
+    }
     return $null
 }
 
 try {
+    if (-not $LivelyExe -or -not (Test-Path $LivelyExe)) {
+        Write-Log "ERROR: Lively.exe not found. Install Lively Wallpaper or pass -LivelyExe."
+        exit 1
+    }
+
     $proc = Get-Process -Name "Lively" -ErrorAction SilentlyContinue
     if (-not $proc) {
         Write-Log "Lively not running, starting..."
-        Start-Process $livelyExe
+        Start-Process $LivelyExe
         # Wait up to 30s for the Lively process to appear
         $waited = 0
         while (-not (Get-Process -Name "Lively" -ErrorAction SilentlyContinue) -and $waited -lt 30) {
@@ -46,7 +66,7 @@ try {
         $Mode = if ($nowMin -ge 7 * 60 -and $nowMin -lt 19 * 60 + 30) { "day" } else { "night" }
     }
 
-    $target = if ($Mode -eq "night") { $nightFile } else { $dayFile }
+    $target = if ($Mode -eq "night") { $NightFile } else { $DayFile }
     $targetBase = Split-Path $target -Leaf
 
     if (-not (Test-Path $target)) {
@@ -57,7 +77,7 @@ try {
     # Retry send + verify: early-boot race can drop the first setwp command
     $ok = $false
     for ($i = 1; $i -le 4; $i++) {
-        & $livelyExe setwp --file $target | Out-Null
+        & $LivelyExe setwp --file $target | Out-Null
         Start-Sleep -Seconds 4
         $active = Get-ActiveWallpaperFile
         if ($active -eq $targetBase) { $ok = $true; break }

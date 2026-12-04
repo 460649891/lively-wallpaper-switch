@@ -1,10 +1,16 @@
 # Resident fallback watcher: keeps the wallpaper matching the current time phase.
 # Runs in the background; the scheduled tasks remain the primary switchers.
-$livelyExe = "C:\Program Files\Lively Wallpaper\Lively.exe"
-$wallDir   = "D:\10-Apps\Wallpapers"
+# Portable: assets resolve from the script location; Lively is auto-detected.
+$wallDir   = $PSScriptRoot
 $dayFile   = Join-Path $wallDir "day_flowermountain.mp4"
 $nightFile = Join-Path $wallDir "night_space.mp4"
 $logFile   = Join-Path $wallDir "switch_wallpaper.log"
+$candidates = @(
+    "$env:ProgramFiles\Lively Wallpaper\Lively.exe",
+    "${env:ProgramFiles(x86)}\Lively Wallpaper\Lively.exe",
+    "$env:LOCALAPPDATA\Programs\Lively Wallpaper\Lively.exe"
+)
+$livelyExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 
 function Write-Log($msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg
@@ -14,9 +20,16 @@ function Write-Log($msg) {
 function Get-ActiveWallpaperFile {
     $m = Get-CimInstance Win32_Process -Filter "Name='mpv.exe'" -ErrorAction SilentlyContinue
     if (-not $m) { return $null }
-    if ($m.CommandLine -match 'day_flowermountain\.mp4') { return 'day_flowermountain.mp4' }
-    if ($m.CommandLine -match 'night_space\.mp4') { return 'night_space.mp4' }
+    foreach ($f in @($dayFile, $nightFile)) {
+        $base = [regex]::Escape((Split-Path $f -Leaf))
+        if ($m.CommandLine -match $base) { return (Split-Path $f -Leaf) }
+    }
     return $null
+}
+
+if (-not $livelyExe) {
+    Write-Log "Watcher ERROR: Lively.exe not found, exiting."
+    exit 1
 }
 
 while ($true) {
