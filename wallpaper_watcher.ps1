@@ -12,6 +12,11 @@ $candidates = @(
 )
 $livelyExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 
+# Phase boundaries (minutes from midnight). Keep in sync with switch_wallpaper.ps1
+# and the scheduled tasks. Default: day 07:30-17:59, night 18:00-07:29.
+$dayStartMin   = 7 * 60 + 30
+$nightStartMin = 18 * 60
+
 function Write-Log($msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg
     Add-Content -Path $logFile -Value $line -Encoding UTF8
@@ -40,7 +45,7 @@ while ($true) {
             Start-Sleep -Seconds 8
         }
         $nowMin = (Get-Date).Hour * 60 + (Get-Date).Minute
-        $targetMode = if ($nowMin -ge 7 * 60 -and $nowMin -lt 19 * 60 + 30) { "day" } else { "night" }
+        $targetMode = if ($nowMin -ge $dayStartMin -and $nowMin -lt $nightStartMin) { "day" } else { "night" }
         $target = if ($targetMode -eq "night") { $nightFile } else { $dayFile }
         $targetBase = Split-Path $target -Leaf
         $active = Get-ActiveWallpaperFile

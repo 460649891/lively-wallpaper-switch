@@ -6,11 +6,11 @@
 
 ## 效果预览
 
-**白天 · 布吉岛-花与山**（07:00–19:29）
+**白天 · 布吉岛-花与山**（07:30–17:59）
 
 ![白天花海预览](docs/preview_day.jpg)
 
-**夜间 · 穿越时空**（19:30–次日 06:59）
+**夜间 · 穿越时空**（18:00–次日 07:29）
 
 ![夜间星空预览](docs/preview_night.jpg)
 
@@ -22,13 +22,13 @@
 2. 下载本仓库：`Code → Download ZIP` 解压到**任意目录**（或 `git clone`）。
 3. **双击 `install.bat`**。看到绿色 `Done.` 即完成。
 
-安装脚本会自动完成：注册 07:00 / 19:30 / 登录后校正三个计划任务 → 注册 watcher 兜底自启 → 立即按当前时段切好壁纸。重复运行安全（幂等覆盖）。
+安装脚本会自动完成：注册 07:30 / 18:00 / 登录后校正三个计划任务 → 注册 watcher 兜底自启 → 立即按当前时段切好壁纸。重复运行安全（幂等覆盖）。
 
 卸载：双击 `uninstall.bat`，移除全部任务与自启项，壁纸和 Lively 本体保持原样。
 
 ## 功能
 
-- **定时切换**：每天 07:00 切白天壁纸，19:30 切夜间壁纸，与 PowerToys LightSwitch 深浅色主题时间对齐。
+- **定时切换**：每天 07:30 切白天壁纸，18:00 切夜间壁纸，与 PowerToys LightSwitch 深浅色主题时间对齐。
 - **开机校正**：登录 25 秒后按当前时段自动选壁纸，解决关机/睡眠错过定时点的问题。
 - **切换校验 + 重试**：发出切换命令后检查 mpv 播放器实际加载的素材，未切到目标自动重试（最多 4 次），日志记录 `OK/FAILED`，不会"假装发成功"。
 - **常驻兜底 watcher**：每 60 秒核对"当前时段应显示的壁纸"与"实际播放的壁纸"，不一致自动纠正；计划任务被安全/优化软件误删时仍能兜底。
@@ -57,15 +57,18 @@
 
 ### 修改切换时间
 
-两处需同步改：
+现在的时间：**白天 07:30 开始，夜间 18:00 开始**。要改的话只有三处，都改完最稳：
 
-1. `Win+R` → `taskschd.msc` → 双击 `LivelyWallpaper-Day` / `LivelyWallpaper-Night` → 触发器 → 编辑（或直接改 `install.ps1` 里的 `-At "07:00"` / `-At "19:30"` 后重新双击安装）。
-2. 两个 ps1 脚本里的时段判断行（watcher 与 auto 模式各一处）：
+1. `Win+R` → `taskschd.msc` → 双击 `LivelyWallpaper-Day` / `LivelyWallpaper-Night` → 触发器 → 编辑。
+2. `install.ps1` 第 13–14 行的 `$dayTime` / `$nightTime`（这样重新装一次也保持一致）。
+3. `switch_wallpaper.ps1` 与 `wallpaper_watcher.ps1` 里这两行，数字用"分钟"表示：
 
 ```powershell
-# 07:00–19:29 视为白天，按需调整
-... -ge 7 * 60 -and ... -lt 19 * 60 + 30 ...
+$dayStartMin   = 7 * 60 + 30      # 07:30 开始白天
+$nightStartMin = 18 * 60          # 18:00 开始夜间
 ```
+
+改完重启 watcher（任务管理器结束隐藏的 powershell，或重新双击 `install.bat`）让它生效。
 
 ### 手动切换 / 验证
 
@@ -103,8 +106,8 @@ $actionLogon = New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -Execu
 $trigLogon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $trigLogon.Delay = "PT25S"
 
-Register-ScheduledTask -TaskName "LivelyWallpaper-Day"   -Action $actionDay   -Trigger (New-ScheduledTaskTrigger -Daily -At "07:00") -Principal $principal -Settings $settings -Force
-Register-ScheduledTask -TaskName "LivelyWallpaper-Night" -Action $actionNight -Trigger (New-ScheduledTaskTrigger -Daily -At "19:30") -Principal $principal -Settings $settings -Force
+Register-ScheduledTask -TaskName "LivelyWallpaper-Day"   -Action $actionDay   -Trigger (New-ScheduledTaskTrigger -Daily -At "07:30") -Principal $principal -Settings $settings -Force
+Register-ScheduledTask -TaskName "LivelyWallpaper-Night" -Action $actionNight -Trigger (New-ScheduledTaskTrigger -Daily -At "18:00") -Principal $principal -Settings $settings -Force
 Register-ScheduledTask -TaskName "LivelyWallpaper-Logon" -Action $actionLogon -Trigger $trigLogon -Principal $principal -Settings $settings -Force
 
 # watcher 自启

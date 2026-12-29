@@ -9,6 +9,25 @@ param(
     [string]$LivelyExe = ""
 )
 
+# Hide the console window when launched by Task Scheduler, so switching
+# wallpapers no longer flashes a black PowerShell window on screen.
+try {
+    if (-not ('Win32.ConsoleHelper' -as [type])) {
+        Add-Type -Namespace Win32 -Name ConsoleHelper -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern System.IntPtr GetConsoleWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+'@ -ErrorAction Stop
+    }
+    $consoleHandle = [Win32.ConsoleHelper]::GetConsoleWindow()
+    if ($consoleHandle -ne [System.IntPtr]::Zero) {
+        [Win32.ConsoleHelper]::ShowWindow($consoleHandle, 0) | Out-Null  # SW_HIDE
+    }
+} catch {
+    # Non-console host or API unavailable: safe to continue without hiding.
+}
+
 # Switch Lively wallpaper by time phase. Portable: paths resolve from the
 # script location, so the whole folder can live anywhere on any machine.
 $wallDir = $PSScriptRoot
@@ -23,6 +42,11 @@ if (-not $LivelyExe) {
     $LivelyExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 $logFile = Join-Path $wallDir "switch_wallpaper.log"
+
+# Phase boundaries (minutes from midnight). Keep in sync with the scheduled
+# tasks and wallpaper_watcher.ps1. Default: day 07:30-17:59, night 18:00-07:29.
+$dayStartMin   = 7 * 60 + 30
+$nightStartMin = 18 * 60
 
 function Write-Log($msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg
@@ -60,10 +84,10 @@ try {
         Start-Sleep -Seconds 8
     }
 
-    # auto: pick by current time of day (day 07:00-19:29, night otherwise)
+    # auto: pick by current time of day (day 07:30-17:59, night otherwise)
     if ($Mode -eq "auto") {
         $nowMin = (Get-Date).Hour * 60 + (Get-Date).Minute
-        $Mode = if ($nowMin -ge 7 * 60 -and $nowMin -lt 19 * 60 + 30) { "day" } else { "night" }
+        $Mode = if ($nowMin -ge $dayStartMin -and $nowMin -lt $nightStartMin) { "day" } else { "night" }
     }
 
     $target = if ($Mode -eq "night") { $NightFile } else { $DayFile }
